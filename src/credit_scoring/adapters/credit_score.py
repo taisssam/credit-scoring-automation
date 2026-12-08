@@ -1,5 +1,6 @@
 import grpc
 
+from credit_scoring.application.errors import CreditServiceProtocolError
 from credit_scoring.domain import CreditInfo
 from credit_scoring.generated import credit_scoring_pb2 as pb
 from credit_scoring.generated import credit_scoring_pb2_grpc as rpc
@@ -17,6 +18,9 @@ class CreditScoreClient:
 
     def get_user_info(self, user_id: int) -> CreditInfo:
         response = self._stub.GetUserInfo(pb.GetUserInfoRequest(user_id=user_id), timeout=2)
+        for field in ("user_id", "credit_score", "has_active_overdue"):
+            if not response.HasField(field):
+                raise CreditServiceProtocolError(f"В ответе отсутствует поле {field}")
         return CreditInfo(
             user_id=response.user_id,
             credit_score=response.credit_score,
