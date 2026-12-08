@@ -26,11 +26,11 @@
 | A06 | D-STORAGE D-ERRORS | planned |
 | A07 | D-MONEY D-INPUT | planned |
 | A08 | R3 D-INPUT D-MONEY | planned |
-| C01 | D-EXTERNAL | planned |
-| C02 | D-EXTERNAL | planned |
-| C03 | D-EXTERNAL | planned |
-| C04 | D-EXTERNAL | planned |
-| C05 | D-EXTERNAL | planned |
+| C01 | D-EXTERNAL | [Передача user_id и точное отображение ответа](../tests/contract/test_credit_score_client.py#L37), [2e82e1d](https://github.com/taisssam/credit-scoring-automation/commit/2e82e1d) |
+| C02 | D-EXTERNAL | [Регрессия значений false и true](../tests/contract/test_credit_score_client.py#L58), [2e82e1d](https://github.com/taisssam/credit-scoring-automation/commit/2e82e1d) |
+| C03 | D-EXTERNAL | [Отсутствующее обязательное поле](../tests/contract/test_credit_score_client.py#L79), [2e82e1d](https://github.com/taisssam/credit-scoring-automation/commit/2e82e1d) |
+| C04 | D-EXTERNAL | [Ответ с другим user_id](../tests/contract/test_credit_score_client.py#L93), [2e82e1d](https://github.com/taisssam/credit-scoring-automation/commit/2e82e1d) |
+| C05 | D-EXTERNAL | [Deadline](../tests/contract/test_credit_score_client.py#L105) и [ошибки RPC](../tests/contract/test_credit_score_client.py#L137), [2e82e1d](https://github.com/taisssam/credit-scoring-automation/commit/2e82e1d) |
 | C06 | D-MONEY D-INPUT | [Регрессия сериализации и presence](../tests/contract/test_schema.py), проверенный коммит [177edaf](https://github.com/taisssam/credit-scoring-automation/commit/177edaf) |
 | S01 | R8 D-STORAGE | planned |
 | S02 | R7 D-STORAGE D-RESPONSE | planned |
