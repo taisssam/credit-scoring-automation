@@ -1,23 +1,23 @@
 # Матрица требований и тестов
 
-Кейсы пока запланированы а не реализованы
+Кейсы U01–U12 проверены локально на [`1f70c51`](https://github.com/taisssam/credit-scoring-automation/commit/1f70c5147ed23f7438caa3e89761095cb756ef43), все 47 вариантов прошли
 Источник R-ID и D-ID - [требования](requirements.md)
 Полные предусловия шаги и результаты - [каталог](test-cases.md)
 
-| Кейс | Основание | Статус |
+| Кейс | Основание | Статус или тест |
 | --- | --- | --- |
-| U01 | R1 | planned |
-| U02 | R2 | planned |
-| U03 | R3 | planned |
-| U04 | R4 | planned |
-| U05 | R5 | planned |
-| U06 | R6 | planned |
-| U07 | R7 | planned |
-| U08 | R8 | planned |
-| U09 | R9 | planned |
-| U10 | D-MONEY | planned |
-| U11 | D-MONEY | planned |
-| U12 | R4 D-MONEY | planned |
+| U01 | R1 | [Границы возраста](../tests/unit/test_scoring.py#L49) |
+| U02 | R2 | [Порог дохода](../tests/unit/test_scoring.py#L77) |
+| U03 | R3 | [Положительная сумма](../tests/unit/test_scoring.py#L103) |
+| U04 | R4 | [Лимит суммы](../tests/unit/test_scoring.py#L130) |
+| U05 | R5 | [Порог рейтинга](../tests/unit/test_scoring.py#L176) |
+| U06 | R6 | [Активная просрочка](../tests/unit/test_scoring.py#L197) |
+| U07 | R7 | [Полный список причин](../tests/unit/test_scoring.py#L210) |
+| U08 | R8 | [Одобрение базовой заявки](../tests/unit/test_scoring.py#L30) |
+| U09 | R9 | [Независимость оценок](../tests/unit/test_scoring.py#L230) |
+| U10 | D-MONEY | [Точное преобразование Money](../tests/unit/test_money.py#L20) |
+| U11 | D-MONEY | [Невалидные пары Money](../tests/unit/test_money.py#L46) |
+| U12 | R4 D-MONEY | [Точность расчёта лимита](../tests/unit/test_scoring.py#L157) |
 | A01 | R8 D-MONEY D-STORAGE | planned |
 | A02 | R7 D-RESPONSE | planned |
 | A03 | R9 | planned |
