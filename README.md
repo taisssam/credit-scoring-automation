@@ -13,6 +13,30 @@
 Требуются Python 3.12 и Git
 Команды выполняются из корня клонированного репозитория
 
+### Вход через Nix
+
+При установленном Nix запустите команду
+
+```sh
+nix --extra-experimental-features 'nix-command flakes' develop
+```
+
+Окружение добавляет Python 3.12, Git и SQLite CLI
+Версия Nixpkgs закреплена в `flake.lock`
+
+Если direnv подключён к оболочке, разрешите загрузку окружения из каталога проекта
+
+```sh
+direnv allow
+```
+
+При входе в каталог direnv загрузит Nix-окружение, если доступна команда `nix`
+Существующая `.venv` подключается и на системах без Nix
+
+### Установка Python-зависимостей
+
+Команды выполняются в Nix-окружении или с установленным Python 3.12
+
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
@@ -22,6 +46,14 @@ python -m pip check
 ```
 
 В Windows - py -3.12 для запуска Python и .venv\Scripts\Activate.ps1 для активации в PowerShell
+
+На NixOS после установки или переустановки Ruff запустите в Nix-окружении с активной `.venv`
+
+```sh
+patch-venv-ruff
+```
+
+Команда настраивает бинарник Ruff внутри проекта на использование библиотек из Nix
 
 ## Проверки каркаса
 
