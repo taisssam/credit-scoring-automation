@@ -148,3 +148,94 @@ def test_score_user_handles_repeated_requests(
     assert first_call.code() == second_call.code() == grpc.StatusCode.OK
     assert first == second == pb.ScoreUserResponse(decision=pb.DECISION_APPROVED)
     assert repository.save.call_count == 2
+
+
+def _assert_invalid_request(
+    client: rpc.CreditScoringServiceStub,
+    request_message: pb.ScoreUserRequest,
+    dependencies: tuple[Mock, Mock],
+) -> None:
+    with pytest.raises(grpc.RpcError) as error:
+        client.ScoreUser(request_message, timeout=_TIMEOUT)
+
+    provider, repository = dependencies
+    assert error.value.code() == grpc.StatusCode.INVALID_ARGUMENT
+    provider.get_user_info.assert_not_called()
+    repository.save.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        pytest.param("user_id", None, id="missing-user-id"),
+        pytest.param("age", None, id="missing-age"),
+        pytest.param("user_id", 0, id="zero-user-id"),
+        pytest.param("user_id", -1, id="negative-user-id"),
+    ],
+)
+def test_score_user_rejects_invalid_scalars(
+    client: rpc.CreditScoringServiceStub,
+    request_message: pb.ScoreUserRequest,
+    dependencies: tuple[Mock, Mock],
+    field: str,
+    value: int | None,
+) -> None:
+    if value is None:
+        request_message.ClearField(field)
+    else:
+        setattr(request_message, field, value)
+
+    _assert_invalid_request(client, request_message, dependencies)
+
+
+@pytest.mark.parametrize("field", ["income", "amount"])
+@pytest.mark.parametrize(
+    "parts",
+    [
+        pytest.param(None, id="missing"),
+        pytest.param((0, 100), id="hundredths-above-range"),
+        pytest.param((0, -100), id="hundredths-below-range"),
+        pytest.param((1, -1), id="positive-rubles-negative-hundredths"),
+        pytest.param((-1, 1), id="negative-rubles-positive-hundredths"),
+    ],
+)
+def test_score_user_rejects_invalid_money(
+    client: rpc.CreditScoringServiceStub,
+    request_message: pb.ScoreUserRequest,
+    dependencies: tuple[Mock, Mock],
+    field: str,
+    parts: tuple[int, int] | None,
+) -> None:
+    if parts is None:
+        request_message.ClearField(field)
+    else:
+        rubles, hundredths = parts
+        getattr(request_message, field).CopyFrom(pb.Money(rubles=rubles, hundredths=hundredths))
+
+    _assert_invalid_request(client, request_message, dependencies)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "reason"),
+    [
+        pytest.param("age", 0, pb.AGE_OUT_OF_RANGE, id="present-zero-age"),
+        pytest.param("amount", 0, pb.AMOUNT_NOT_POSITIVE, id="present-empty-amount"),
+        pytest.param("amount", -1, pb.AMOUNT_NOT_POSITIVE, id="negative-amount"),
+    ],
+)
+def test_score_user_accepts_valid_format_with_invalid_business_value(
+    client: rpc.CreditScoringServiceStub,
+    request_message: pb.ScoreUserRequest,
+    field: str,
+    value: int,
+    reason: int,
+) -> None:
+    if field == "age":
+        request_message.age = value
+    else:
+        request_message.amount.CopyFrom(pb.Money(hundredths=value))
+
+    response, call = client.ScoreUser.with_call(request_message, timeout=_TIMEOUT)
+
+    assert call.code() == grpc.StatusCode.OK
+    assert response == pb.ScoreUserResponse(decision=pb.DECISION_REJECTED, reasons=[reason])
