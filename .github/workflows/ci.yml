@@ -84,12 +84,15 @@ jobs:
           from credit_scoring.adapters import credit_score
           from credit_scoring.application import errors
           from credit_scoring.generated import credit_scoring_pb2, credit_scoring_pb2_grpc
+          import credit_scoring.transport
 
           module_path = Path(credit_scoring.__file__).resolve()
           domain_path = Path(credit_scoring.domain.__file__).resolve()
           assert module_path.is_relative_to(Path(sys.prefix).resolve()), module_path
           assert domain_path.is_relative_to(Path(sys.prefix).resolve()), domain_path
-          for module in (credit_scoring_pb2, credit_scoring_pb2_grpc, credit_score, errors):
+          for module in (
+              credit_scoring_pb2, credit_scoring_pb2_grpc, credit_score, errors, credit_scoring.transport
+          ):
               installed_path = Path(module.__file__).resolve()
               assert installed_path.is_relative_to(Path(sys.prefix).resolve()), installed_path
               print(f"Installed module: {installed_path}")
