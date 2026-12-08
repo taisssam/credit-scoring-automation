@@ -103,6 +103,10 @@ jobs:
           python -m pip install --no-deps --no-build-isolation -e . 2>&1 | tee reports/editable-install.log
           python -m pytest tests/unit --junitxml=reports/unit.xml 2>&1 | tee reports/unit.log
 
+      - name: Run API tests
+        run: |
+          python -m pytest tests/api --junitxml=reports/api.xml 2>&1 | tee reports/api.log
+
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -110,6 +114,7 @@ jobs:
           name: bootstrap-logs
           path: |
             reports/*.log
+            reports/api.xml
             reports/contract.xml
             reports/unit.xml
           retention-days: 3
