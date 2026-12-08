@@ -1,6 +1,7 @@
 import grpc
 
 from credit_scoring.domain import CreditInfo
+from credit_scoring.generated import credit_scoring_pb2 as pb
 from credit_scoring.generated import credit_scoring_pb2_grpc as rpc
 
 
@@ -15,4 +16,9 @@ class CreditScoreClient:
         self._channel.close()
 
     def get_user_info(self, user_id: int) -> CreditInfo:
-        raise NotImplementedError
+        response = self._stub.GetUserInfo(pb.GetUserInfoRequest(user_id=user_id), timeout=2)
+        return CreditInfo(
+            user_id=response.user_id,
+            credit_score=response.credit_score,
+            has_active_overdue=response.has_active_overdue,
+        )
