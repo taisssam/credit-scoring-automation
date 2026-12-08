@@ -7,3 +7,7 @@ class CreditServiceError(Exception):
 
 class CreditServiceProtocolError(CreditServiceError):
     """Ответ внешнего сервиса нарушает контракт."""
+
+
+class CreditServiceDeadlineExceeded(CreditServiceError):
+    """Истёк срок ожидания ответа внешнего сервиса."""

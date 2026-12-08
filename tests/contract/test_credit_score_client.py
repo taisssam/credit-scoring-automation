@@ -1,10 +1,12 @@
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from time import monotonic
 
 import pytest
 
 from credit_scoring.adapters.credit_score import CreditScoreClient
-from credit_scoring.application.errors import CreditServiceProtocolError
+from credit_scoring.application.errors import CreditServiceDeadlineExceeded, CreditServiceProtocolError
 from credit_scoring.domain import CreditInfo
 from credit_scoring.generated import credit_scoring_pb2 as pb
 from tests.support.credit_score_stub import CreditScoreStub, serve_credit_score_stub
@@ -92,3 +94,26 @@ def test_rejects_response_for_another_user(
         client.get_user_info(101)
 
     assert stub.requests == (101,)
+
+
+def test_reports_real_deadline_without_retry(
+    credit_score: tuple[CreditScoreClient, CreditScoreStub],
+) -> None:
+    client, stub = credit_score
+    gate = stub.reply(
+        101, pb.GetUserInfoResponse(user_id=101, credit_score=700, has_active_overdue=False), hold=True
+    )
+    assert gate is not None
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        started = monotonic()
+        call = executor.submit(client.get_user_info, 101)
+        try:
+            assert stub.wait_for_requests(1, timeout=1.5)
+            with pytest.raises(CreditServiceDeadlineExceeded):
+                call.result(timeout=4)
+            elapsed = monotonic() - started
+            assert elapsed == pytest.approx(2, abs=0.6)
+            assert stub.requests == (101,)
+        finally:
+            gate.set()
