@@ -4,6 +4,7 @@ from contextlib import closing
 import pytest
 
 from credit_scoring.adapters.credit_score import CreditScoreClient
+from credit_scoring.application.errors import CreditServiceProtocolError
 from credit_scoring.domain import CreditInfo
 from credit_scoring.generated import credit_scoring_pb2 as pb
 from tests.support.credit_score_stub import CreditScoreStub, serve_credit_score_stub
@@ -57,3 +58,25 @@ def test_preserves_overdue_value(
     info = client.get_user_info(101)
 
     assert info.has_active_overdue is overdue
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        pytest.param("user_id", id="C03-missing-user-id"),
+        pytest.param("credit_score", id="C03-missing-rating"),
+        pytest.param("has_active_overdue", id="C03-missing-overdue"),
+    ],
+)
+def test_rejects_missing_external_field(
+    credit_score: tuple[CreditScoreClient, CreditScoreStub], field: str
+) -> None:
+    client, stub = credit_score
+    response = pb.GetUserInfoResponse(user_id=101, credit_score=700, has_active_overdue=False)
+    response.ClearField(field)
+    stub.reply(101, response)
+
+    with pytest.raises(CreditServiceProtocolError):
+        client.get_user_info(101)
+
+    assert stub.requests == (101,)
