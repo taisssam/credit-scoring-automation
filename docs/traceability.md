@@ -31,7 +31,7 @@
 | C03 | D-EXTERNAL | planned |
 | C04 | D-EXTERNAL | planned |
 | C05 | D-EXTERNAL | planned |
-| C06 | D-MONEY D-INPUT | planned |
+| C06 | D-MONEY D-INPUT | [Регрессия сериализации и presence](../tests/contract/test_schema.py), проверенный коммит [177edaf](https://github.com/taisssam/credit-scoring-automation/commit/177edaf) |
 | S01 | R8 D-STORAGE | planned |
 | S02 | R7 D-STORAGE D-RESPONSE | planned |
 | S03 | R4 R9 D-MONEY D-STORAGE | planned |

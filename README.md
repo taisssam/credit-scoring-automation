@@ -6,7 +6,7 @@
 Сервис предназначен для проверки возраста, дохода, суммы кредита, кредитного рейтинга и активной просрочки
 Результат оценки - APPROVED или REJECTED со списком причин отказа
 
-На этапе init подготовлены каркас проекта, контракт и план тестирования
+Подготовлены каркас проекта, контракт, воспроизводимая генерация Protobuf и управляемая gRPC-заглушка внешнего сервиса
 
 ## Установка
 
@@ -23,21 +23,37 @@ python -m pip check
 
 В Windows - py -3.12 для запуска Python и .venv\Scripts\Activate.ps1 для активации в PowerShell
 
-## Проверки каркаса
+## Проверки пакета и контракта
 
 ```sh
 python -m ruff check .
 python -m ruff format --check .
+python scripts/generate_proto.py
+git diff --exit-code -- src/credit_scoring/generated
 python -m build --wheel --no-isolation
+python -m pytest tests/contract --junitxml=reports/contract.xml
 ```
+
+Регрессия [C06](tests/contract/test_schema.py) проверяет точную передачу Money и различие между отсутствующим и присутствующим нулём
+Проверенный коммит C06 - [177edaf](https://github.com/taisssam/credit-scoring-automation/commit/177edaf)
+Сетевые кейсы C01-C05 требуют внешнего клиента
+
+## Запуск тестовой заглушки
+
+```sh
+python tests/support/credit_score_stub.py --port 50052
+```
+
+[Заглушка](tests/support/credit_score_stub.py) выводит `READY 127.0.0.1:50052` после проверки готовности
+При локальном запуске для пользователя 101 настроены рейтинг 700 и отсутствие просрочки
+Порт 0 позволяет выбрать свободный порт, Ctrl+C или SIGTERM останавливает сервер
+Для Contract и System используйте `serve_credit_score_stub()` с отдельными ответами и журналом на каждый тест
 
 ## CI
 
 [Workflow](.github/workflows/ci.yml) запускает проверки при создании и обновлении PR в main, push в main и вручную
-Проверяет зависимости, Ruff, сборку wheel, установку и импорт пакета в отдельном окружении
+Проверяет зависимости, Ruff, воспроизводимость генерации Protobuf, Contract, сборку wheel и импорт сгенерированных модулей из установленного пакета в отдельном окружении
 Логи проверок сохраняются в артефакте bootstrap-logs на 3 дня, включая неуспешные запуски
-
-На этом этапе CI проверяет каркас, тестовые наборы подключаются вместе с их реализацией
 
 ## Документация
 
