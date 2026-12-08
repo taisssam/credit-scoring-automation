@@ -203,3 +203,129 @@ def test_s01_approves_and_persists_snapshot(
         assert response == pb.ScoreUserResponse(decision=pb.DECISION_APPROVED)
         assert stub.requests == (101,)
         assert read_evaluations(database) == [expected_evaluation()]
+
+
+def test_s02_persists_all_rejection_reasons_in_order(
+    installed_python: Path,
+    tmp_path: Path,
+    external_service: tuple[str, CreditScoreStub],
+    request_message: pb.ScoreUserRequest,
+) -> None:
+    database = tmp_path / "evaluations.sqlite"
+    target, stub = external_service
+    stub.reply(101, pb.GetUserInfoResponse(user_id=101, credit_score=599, has_active_overdue=True))
+    request_message.age = 20
+    request_message.income.CopyFrom(pb.Money(rubles=29_999, hundredths=99))
+    request_message.amount.CopyFrom(pb.Money(rubles=360_000, hundredths=1))
+    expected_reasons = [
+        "AGE_OUT_OF_RANGE",
+        "INCOME_TOO_LOW",
+        "AMOUNT_EXCEEDS_LIMIT",
+        "CREDIT_SCORE_TOO_LOW",
+        "OVERDUE_DEBT",
+    ]
+
+    with run_service(installed_python, database, target) as client:
+        response, call = client.ScoreUser.with_call(request_message, timeout=_RPC_TIMEOUT)
+
+        assert call.code() == grpc.StatusCode.OK
+        assert response.decision == pb.DECISION_REJECTED
+        assert [pb.RejectionReason.Name(reason) for reason in response.reasons] == expected_reasons
+        assert read_evaluations(database) == [
+            expected_evaluation(
+                age=20,
+                income_rubles=29_999,
+                income_hundredths=99,
+                amount_rubles=360_000,
+                amount_hundredths=1,
+                credit_score=599,
+                has_active_overdue=1,
+                decision="REJECTED",
+                reasons=expected_reasons,
+            )
+        ]
+
+
+def test_s03_preserves_exact_amounts_and_repeats_evaluation_after_restart(
+    installed_python: Path,
+    tmp_path: Path,
+    external_service: tuple[str, CreditScoreStub],
+    request_message: pb.ScoreUserRequest,
+) -> None:
+    database = tmp_path / "evaluations.sqlite"
+    target, _ = external_service
+    request_message.income.hundredths = 1
+    request_message.amount.CopyFrom(pb.Money(rubles=360_000, hundredths=13))
+    expected_response = pb.ScoreUserResponse(
+        decision=pb.DECISION_REJECTED, reasons=[pb.AMOUNT_EXCEEDS_LIMIT]
+    )
+    expected = expected_evaluation(
+        income_hundredths=1,
+        amount_rubles=360_000,
+        amount_hundredths=13,
+        decision="REJECTED",
+        reasons=["AMOUNT_EXCEEDS_LIMIT"],
+    )
+
+    with run_service(installed_python, database, target) as client:
+        first, first_call = client.ScoreUser.with_call(request_message, timeout=_RPC_TIMEOUT)
+        assert first_call.code() == grpc.StatusCode.OK
+        assert first == expected_response
+        assert read_evaluations(database) == [expected]
+
+    with run_service(installed_python, database, target) as client:
+        assert read_evaluations(database) == [expected]
+
+        second, second_call = client.ScoreUser.with_call(request_message, timeout=_RPC_TIMEOUT)
+
+        assert second_call.code() == grpc.StatusCode.OK
+        assert second == expected_response
+        assert read_evaluations(database) == [expected, expected]
+
+
+def test_s04_recovers_after_external_service_failure(
+    installed_python: Path,
+    tmp_path: Path,
+    external_service: tuple[str, CreditScoreStub],
+    request_message: pb.ScoreUserRequest,
+) -> None:
+    database = tmp_path / "evaluations.sqlite"
+    target, stub = external_service
+    stub.fail(101, grpc.StatusCode.UNAVAILABLE)
+    with run_service(installed_python, database, target) as client:
+        with pytest.raises(grpc.RpcError) as error:
+            client.ScoreUser(request_message, timeout=_RPC_TIMEOUT)
+
+        assert error.value.code() == grpc.StatusCode.UNAVAILABLE
+        assert read_evaluations(database) == []
+
+        stub.reply(
+            101, pb.GetUserInfoResponse(user_id=101, credit_score=700, has_active_overdue=False)
+        )
+        response, call = client.ScoreUser.with_call(request_message, timeout=_RPC_TIMEOUT)
+
+        assert call.code() == grpc.StatusCode.OK
+        assert response == pb.ScoreUserResponse(decision=pb.DECISION_APPROVED)
+        assert read_evaluations(database) == [expected_evaluation()]
+
+
+def test_s05_reports_locked_database_without_persisting(
+    installed_python: Path,
+    tmp_path: Path,
+    external_service: tuple[str, CreditScoreStub],
+    request_message: pb.ScoreUserRequest,
+) -> None:
+    database = tmp_path / "evaluations.sqlite"
+    target, stub = external_service
+    with run_service(installed_python, database, target) as client:
+        with closing(sqlite3.connect(database, isolation_level=None)) as lock:
+            lock.execute("BEGIN IMMEDIATE")
+            try:
+                with pytest.raises(grpc.RpcError) as error:
+                    client.ScoreUser(request_message, timeout=_RPC_TIMEOUT)
+            finally:
+                lock.execute("ROLLBACK")
+
+        assert stub.requests == (101,)
+        assert read_evaluations(database) == []
+        assert error.value.code() == grpc.StatusCode.INTERNAL
