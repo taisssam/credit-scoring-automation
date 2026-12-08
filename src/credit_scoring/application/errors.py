@@ -11,3 +11,7 @@ class CreditServiceProtocolError(CreditServiceError):
 
 class CreditServiceDeadlineExceeded(CreditServiceError):
     """Истёк срок ожидания ответа внешнего сервиса."""
+
+
+class CreditServiceUnavailable(CreditServiceError):
+    """Внешний сервис недоступен."""

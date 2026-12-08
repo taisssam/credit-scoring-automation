@@ -3,10 +3,16 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from time import monotonic
 
+import grpc
 import pytest
 
 from credit_scoring.adapters.credit_score import CreditScoreClient
-from credit_scoring.application.errors import CreditServiceDeadlineExceeded, CreditServiceProtocolError
+from credit_scoring.application.errors import (
+    CreditServiceDeadlineExceeded,
+    CreditServiceError,
+    CreditServiceProtocolError,
+    CreditServiceUnavailable,
+)
 from credit_scoring.domain import CreditInfo
 from credit_scoring.generated import credit_scoring_pb2 as pb
 from tests.support.credit_score_stub import CreditScoreStub, serve_credit_score_stub
@@ -117,3 +123,25 @@ def test_reports_real_deadline_without_retry(
             assert stub.requests == (101,)
         finally:
             gate.set()
+
+
+@pytest.mark.parametrize(
+    ("status", "expected_error"),
+    [
+        pytest.param(grpc.StatusCode.UNAVAILABLE, CreditServiceUnavailable, id="C05-unavailable"),
+        pytest.param(grpc.StatusCode.INTERNAL, CreditServiceError, id="C05-other-rpc-error"),
+    ],
+)
+def test_reports_remote_status_without_retry(
+    credit_score: tuple[CreditScoreClient, CreditScoreStub],
+    status: grpc.StatusCode,
+    expected_error: type[CreditServiceError],
+) -> None:
+    client, stub = credit_score
+    stub.fail(101, status)
+
+    with pytest.raises(expected_error) as caught:
+        client.get_user_info(101)
+
+    assert type(caught.value) is expected_error
+    assert stub.requests == (101,)
