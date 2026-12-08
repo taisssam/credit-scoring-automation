@@ -40,12 +40,22 @@ class ScoringResult:
     reasons: tuple[RejectionReason, ...]
 
 
+@dataclass(frozen=True)
+class EvaluationSnapshot:
+    """Данные, которые нужны для сохранения одной оценки."""
+
+    request: ScoreRequest
+    credit_info: CreditInfo
+    result: ScoringResult
+
+
 def _loan_limit(income: Decimal) -> Decimal:
     with localcontext(Context(prec=40)):
         return income * 12
 
 
 def evaluate(request: ScoreRequest, credit_info: CreditInfo) -> ScoringResult:
+    """Оценить заявку и собрать причины отказа в порядке правил R1–R6."""
     income = request.income.to_decimal()
     amount = request.amount.to_decimal()
     reasons: list[RejectionReason] = []
@@ -57,6 +67,10 @@ def evaluate(request: ScoreRequest, credit_info: CreditInfo) -> ScoringResult:
         reasons.append(RejectionReason.AMOUNT_NOT_POSITIVE)
     if amount > _loan_limit(income):
         reasons.append(RejectionReason.AMOUNT_EXCEEDS_LIMIT)
+    if credit_info.credit_score < 600:
+        reasons.append(RejectionReason.CREDIT_SCORE_TOO_LOW)
+    if credit_info.has_active_overdue:
+        reasons.append(RejectionReason.OVERDUE_DEBT)
 
     decision = Decision.REJECTED if reasons else Decision.APPROVED
     return ScoringResult(decision, tuple(reasons))

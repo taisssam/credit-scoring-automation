@@ -69,10 +69,14 @@ jobs:
           from pathlib import Path
 
           import credit_scoring
+          import credit_scoring.domain
 
           module_path = Path(credit_scoring.__file__).resolve()
+          domain_path = Path(credit_scoring.domain.__file__).resolve()
           assert module_path.is_relative_to(Path(sys.prefix).resolve()), module_path
+          assert domain_path.is_relative_to(Path(sys.prefix).resolve()), domain_path
           print(f"Installed package: {module_path}")
+          print(f"Installed domain: {domain_path}")
           print(f"Version: {version('credit-scoring-automation')}")
           PY
 

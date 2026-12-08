@@ -205,3 +205,36 @@ def test_evaluate_rejects_active_overdue(
     result = evaluate(score_request, info)
 
     assert result == expected
+
+
+def test_evaluate_collects_all_applicable_reasons_in_rule_order(
+    score_request: ScoreRequest, credit_info: CreditInfo
+) -> None:
+    request = replace(score_request, age=20, income=Money(29999, 99), amount=Money(360000, 1))
+    info = replace(credit_info, credit_score=599, has_active_overdue=True)
+
+    result = evaluate(request, info)
+
+    assert result == ScoringResult(
+        Decision.REJECTED,
+        (
+            RejectionReason.AGE_OUT_OF_RANGE,
+            RejectionReason.INCOME_TOO_LOW,
+            RejectionReason.AMOUNT_EXCEEDS_LIMIT,
+            RejectionReason.CREDIT_SCORE_TOO_LOW,
+            RejectionReason.OVERDUE_DEBT,
+        ),
+    )
+
+
+def test_evaluate_is_independent_of_previous_calls(
+    score_request: ScoreRequest, credit_info: CreditInfo
+) -> None:
+    overdue_info = replace(credit_info, has_active_overdue=True)
+
+    first = evaluate(score_request, credit_info)
+    rejected = evaluate(score_request, overdue_info)
+    repeated = evaluate(score_request, credit_info)
+
+    assert first == repeated == ScoringResult(Decision.APPROVED, ())
+    assert rejected == ScoringResult(Decision.REJECTED, (RejectionReason.OVERDUE_DEBT,))
