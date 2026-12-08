@@ -35,4 +35,9 @@ class ScoringResult:
 
 
 def evaluate(request: ScoreRequest, credit_info: CreditInfo) -> ScoringResult:
-    return ScoringResult(Decision.APPROVED, ())
+    reasons: list[RejectionReason] = []
+    if not 21 <= request.age <= 65:
+        reasons.append(RejectionReason.AGE_OUT_OF_RANGE)
+
+    decision = Decision.REJECTED if reasons else Decision.APPROVED
+    return ScoringResult(decision, tuple(reasons))
