@@ -19,14 +19,27 @@ class CreditScoringHandler(rpc.CreditScoringServiceServicer):
     def ScoreUser(
         self, request: pb.ScoreUserRequest, context: grpc.ServicerContext
     ) -> pb.ScoreUserResponse:
-        result = self._application.score(
-            ScoreRequest(
+        missing_fields = [
+            field for field in ("user_id", "age", "income", "amount") if not request.HasField(field)
+        ]
+        if missing_fields:
+            context.abort(
+                grpc.StatusCode.INVALID_ARGUMENT, f"Отсутствуют поля: {', '.join(missing_fields)}"
+            )
+        if request.user_id <= 0:
+            context.abort(grpc.StatusCode.INVALID_ARGUMENT, "user_id должен быть положительным")
+
+        try:
+            score_request = ScoreRequest(
                 user_id=request.user_id,
                 age=request.age,
                 income=Money(request.income.rubles, request.income.hundredths),
                 amount=Money(request.amount.rubles, request.amount.hundredths),
             )
-        )
+        except ValueError:
+            context.abort(grpc.StatusCode.INVALID_ARGUMENT, "Некорректный формат Money")
+
+        result = self._application.score(score_request)
         return pb.ScoreUserResponse(
             decision=pb.Decision.Value(f"DECISION_{result.decision.name}"),
             reasons=[pb.RejectionReason.Value(reason.name) for reason in result.reasons],
