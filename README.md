@@ -11,6 +11,7 @@
 Прикладной сценарий `ScoreApplication` получает кредитные данные через порт, выполняет оценку и сохраняет снимок перед возвратом результата
 Внешний gRPC-клиент получает кредитные данные, проверяет полноту ответа и совпадение user_id
 Для внешнего вызова установлен deadline 2 секунды, автоматических повторов нет
+Публичный RPC `ScoreUser` проверяет формат заявки и возвращает решение после сохранения оценки
 
 ## Установка
 
@@ -36,12 +37,16 @@ python scripts/generate_proto.py
 git diff --exit-code -- src/credit_scoring/generated
 python -m build --wheel --no-isolation
 python -m pytest tests/unit --junitxml=reports/unit.xml
+python -m pytest tests/api --junitxml=reports/api.xml
 python -m pytest tests/contract --junitxml=reports/contract.xml
 ```
 
 Unit-тесты в `tests/unit` проверяют доменные правила, Money и прикладной сценарий без сети и БД
 Кейсы U01–U12 и ссылки на тесты перечислены в [матрице требований](docs/traceability.md)
 Домен участника 2 ([nkozlov1](https://github.com/nkozlov1)) проверен локально на [`1f70c51`](https://github.com/taisssam/credit-scoring-automation/commit/1f70c5147ed23f7438caa3e89761095cb756ef43), прошли 47 Unit-тестов
+
+[API-тесты A01–A08](tests/api/test_score_user.py) вызывают настоящий gRPC-сервер с двойниками provider и repository
+Реализация API проверена локально на `fec0503`, прошли 26 API-тестов, 48 Unit-тестов и 23 Contract-теста
 
 Регрессия [C06](tests/contract/test_schema.py) проверяет точную передачу Money и различие между отсутствующим и присутствующим нулём
 Проверенный коммит C06 - [177edaf](https://github.com/taisssam/credit-scoring-automation/commit/177edaf)
@@ -63,9 +68,9 @@ python tests/support/credit_score_stub.py --port 50052
 ## CI
 
 [Workflow](.github/workflows/ci.yml) запускает проверки при создании и обновлении PR в main, push в main и вручную
-Проверяет зависимости, Ruff, воспроизводимость генерации Protobuf, Unit, Contract, сборку wheel и импорт домена, клиента, общих ошибок и сгенерированных модулей из установленного пакета
+Проверяет зависимости, Ruff, воспроизводимость генерации Protobuf, Unit, API, Contract, сборку wheel и импорт домена, клиента, транспорта, общих ошибок и сгенерированных модулей из установленного пакета
 Логи и отчёты JUnit сохраняются в артефакте bootstrap-logs на 3 дня, включая неуспешные запуски
-Наборы API и System будут подключены вместе с соответствующими компонентами
+Набор System будет подключён вместе со сборкой сервиса и хранилищем
 
 ## Документация
 

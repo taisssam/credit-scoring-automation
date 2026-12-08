@@ -1,6 +1,7 @@
 # Матрица требований и тестов
 
 Кейсы U01–U12 проверены локально на [`1f70c51`](https://github.com/taisssam/credit-scoring-automation/commit/1f70c5147ed23f7438caa3e89761095cb756ef43), все 47 вариантов прошли
+Кейсы A01–A08 проверены локально на `fec0503`, все 26 вариантов API прошли
 Источник R-ID и D-ID - [требования](requirements.md)
 Полные предусловия шаги и результаты - [каталог](test-cases.md)
 
@@ -18,14 +19,14 @@
 | U10 | D-MONEY | [Точное преобразование Money](../tests/unit/test_money.py#L20) |
 | U11 | D-MONEY | [Невалидные пары Money](../tests/unit/test_money.py#L46) |
 | U12 | R4 D-MONEY | [Точность расчёта лимита](../tests/unit/test_scoring.py#L157) |
-| A01 | R8 D-MONEY D-STORAGE | planned, прикладной сценарий покрыт отдельным [Unit-тестом](../tests/unit/test_application.py) |
-| A02 | R7 D-RESPONSE | planned |
-| A03 | R9 | planned |
-| A04 | D-INPUT | planned |
-| A05 | D-EXTERNAL D-ERRORS | planned |
-| A06 | D-STORAGE D-ERRORS | planned |
-| A07 | D-MONEY D-INPUT | planned |
-| A08 | R3 D-INPUT D-MONEY | planned |
+| A01 | R8 D-MONEY D-STORAGE | [Успешный ответ и точный снимок](../tests/api/test_score_user.py#L61), [ожидание save](../tests/api/test_score_user.py#L83) |
+| A02 | R7 D-RESPONSE | [Полный список причин](../tests/api/test_score_user.py#L120) |
+| A03 | R9 | [Повторный запрос](../tests/api/test_score_user.py#L146) |
+| A04 | D-INPUT | [Обязательные поля и user_id](../tests/api/test_score_user.py#L183) |
+| A05 | D-EXTERNAL D-ERRORS | [Статусы ошибок provider](../tests/api/test_score_user.py#L262) |
+| A06 | D-STORAGE D-ERRORS | [Ошибка сохранения](../tests/api/test_score_user.py#L280) |
+| A07 | D-MONEY D-INPUT | [Отсутствующие и некорректные суммы](../tests/api/test_score_user.py#L209) |
+| A08 | R3 D-INPUT D-MONEY | [Нулевая и отрицательная сумма](../tests/api/test_score_user.py#L233) |
 | C01 | D-EXTERNAL | [Передача user_id и точное отображение ответа](../tests/contract/test_credit_score_client.py#L37), [2e82e1d](https://github.com/taisssam/credit-scoring-automation/commit/2e82e1d) |
 | C02 | D-EXTERNAL | [Регрессия значений false и true](../tests/contract/test_credit_score_client.py#L58), [2e82e1d](https://github.com/taisssam/credit-scoring-automation/commit/2e82e1d) |
 | C03 | D-EXTERNAL | [Отсутствующее обязательное поле](../tests/contract/test_credit_score_client.py#L79), [2e82e1d](https://github.com/taisssam/credit-scoring-automation/commit/2e82e1d) |
