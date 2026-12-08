@@ -2,9 +2,11 @@
 
 import json
 import sqlite3
-from contextlib import closing
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from pathlib import Path
 
+from credit_scoring.application.errors import StorageError
 from credit_scoring.domain import EvaluationSnapshot
 
 _CREATE_EVALUATIONS = """
@@ -43,17 +45,27 @@ class SQLiteEvaluationRepository:
     def __init__(self, path: Path, *, timeout: float = 5.0) -> None:
         self._path = path
         self._timeout = timeout
-        with closing(self._connect()) as connection, connection:
+        with self._transaction() as connection:
             connection.execute(_CREATE_EVALUATIONS)
 
-    def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(self._path, timeout=self._timeout, autocommit=False)
+    @contextmanager
+    def _transaction(self) -> Iterator[sqlite3.Connection]:
+        try:
+            with (
+                closing(
+                    sqlite3.connect(self._path, timeout=self._timeout, autocommit=False)
+                ) as connection,
+                connection,
+            ):
+                yield connection
+        except sqlite3.Error as error:
+            raise StorageError("Ошибка транзакции SQLite") from error
 
     def save(self, snapshot: EvaluationSnapshot) -> None:
         request = snapshot.request
         credit_info = snapshot.credit_info
         result = snapshot.result
-        with closing(self._connect()) as connection, connection:
+        with self._transaction() as connection:
             connection.execute(
                 _INSERT_EVALUATION,
                 (
