@@ -11,6 +11,7 @@ from credit_scoring.application.errors import (
     CreditServiceError,
     CreditServiceProtocolError,
     CreditServiceUnavailable,
+    StorageError,
 )
 from credit_scoring.domain import (
     CreditInfo,
@@ -274,3 +275,19 @@ def test_score_user_maps_provider_errors_without_saving(
     assert error.value.code() == status
     provider.get_user_info.assert_called_once_with(101)
     repository.save.assert_not_called()
+
+
+def test_score_user_reports_save_failure_as_internal(
+    client: rpc.CreditScoringServiceStub,
+    request_message: pb.ScoreUserRequest,
+    dependencies: tuple[Mock, Mock],
+) -> None:
+    provider, repository = dependencies
+    repository.save.side_effect = StorageError()
+
+    with pytest.raises(grpc.RpcError) as error:
+        client.ScoreUser(request_message, timeout=_TIMEOUT)
+
+    assert error.value.code() == grpc.StatusCode.INTERNAL
+    provider.get_user_info.assert_called_once_with(101)
+    assert repository.save.call_count == 1
