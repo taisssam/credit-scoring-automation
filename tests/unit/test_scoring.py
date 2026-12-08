@@ -159,3 +159,49 @@ def test_loan_limit_preserves_hundredths_and_large_values(income: Money, expecte
         limit = _loan_limit(income.to_decimal())
 
     assert limit == Decimal(expected)
+
+
+@pytest.mark.parametrize(
+    ("score", "expected"),
+    [
+        pytest.param(
+            599,
+            ScoringResult(Decision.REJECTED, (RejectionReason.CREDIT_SCORE_TOO_LOW,)),
+            id="U05-below-score-threshold",
+        ),
+        pytest.param(600, ScoringResult(Decision.APPROVED, ()), id="U05-at-score-threshold"),
+        pytest.param(601, ScoringResult(Decision.APPROVED, ()), id="U05-above-score-threshold"),
+    ],
+)
+def test_evaluate_applies_credit_score_threshold(
+    score_request: ScoreRequest, credit_info: CreditInfo, score: int, expected: ScoringResult
+) -> None:
+    info = replace(credit_info, credit_score=score)
+
+    result = evaluate(score_request, info)
+
+    assert result == expected
+
+
+@pytest.mark.parametrize(
+    ("has_active_overdue", "expected"),
+    [
+        pytest.param(False, ScoringResult(Decision.APPROVED, ()), id="U06-no-overdue"),
+        pytest.param(
+            True,
+            ScoringResult(Decision.REJECTED, (RejectionReason.OVERDUE_DEBT,)),
+            id="U06-active-overdue",
+        ),
+    ],
+)
+def test_evaluate_rejects_active_overdue(
+    score_request: ScoreRequest,
+    credit_info: CreditInfo,
+    has_active_overdue: bool,
+    expected: ScoringResult,
+) -> None:
+    info = replace(credit_info, has_active_overdue=has_active_overdue)
+
+    result = evaluate(score_request, info)
+
+    assert result == expected
