@@ -166,7 +166,7 @@ SQLite-адаптер использует доменный EvaluationSnapshot �
 
 | Уровень | Настоящие компоненты | Замены |
 |---|---|---|
-| Unit | Доменная логика и Money | Сеть и БД отсутствуют |
+| Unit | Доменная логика, Money и прикладной сценарий | Для сценария используются двойники provider и repository, сеть и БД отсутствуют |
 | API | gRPC, handler, application, domain | Fake provider и repository |
 | Contract | Внешний клиент, protobuf, сеть | Управляемый gRPC stub внешнего сервиса |
 | System | Wheel, отдельный процесс сервиса, SQLite | Только внешний Credit Score Service заменён stub |

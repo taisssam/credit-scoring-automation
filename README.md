@@ -8,6 +8,7 @@
 
 Доменная функция `evaluate` возвращает все применимые причины отказа в порядке R1–R6
 Денежный тип `Money` сохраняет точность до копейки при преобразованиях и расчёте лимита
+Прикладной сценарий `ScoreApplication` получает кредитные данные через порт, выполняет оценку и сохраняет снимок перед возвратом результата
 
 ## Установка
 
@@ -33,7 +34,7 @@ python -m build --wheel --no-isolation
 python -m pytest tests/unit --junitxml=reports/unit.xml
 ```
 
-Unit-тесты в `tests/unit` проверяют доменные правила и Money без сети и БД
+Unit-тесты в `tests/unit` проверяют доменные правила, Money и прикладной сценарий без сети и БД
 Кейсы U01–U12 и ссылки на тесты перечислены в [матрице требований](docs/traceability.md)
 Домен участника 2 ([nkozlov1](https://github.com/nkozlov1)) проверен локально на [`1f70c51`](https://github.com/taisssam/credit-scoring-automation/commit/1f70c5147ed23f7438caa3e89761095cb756ef43), прошли 47 Unit-тестов
 

@@ -18,7 +18,7 @@
 | U10 | D-MONEY | [Точное преобразование Money](../tests/unit/test_money.py#L20) |
 | U11 | D-MONEY | [Невалидные пары Money](../tests/unit/test_money.py#L46) |
 | U12 | R4 D-MONEY | [Точность расчёта лимита](../tests/unit/test_scoring.py#L157) |
-| A01 | R8 D-MONEY D-STORAGE | planned |
+| A01 | R8 D-MONEY D-STORAGE | planned, прикладной сценарий покрыт отдельным [Unit-тестом](../tests/unit/test_application.py) |
 | A02 | R7 D-RESPONSE | planned |
 | A03 | R9 | planned |
 | A04 | D-INPUT | planned |

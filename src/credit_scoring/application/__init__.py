@@ -2,7 +2,13 @@
 
 from typing import Protocol
 
-from credit_scoring.domain import CreditInfo, EvaluationSnapshot, ScoreRequest, ScoringResult
+from credit_scoring.domain import (
+    CreditInfo,
+    EvaluationSnapshot,
+    ScoreRequest,
+    ScoringResult,
+    evaluate,
+)
 
 __all__ = ["CreditInfoProvider", "EvaluationRepository", "ScoreApplication"]
 
@@ -21,4 +27,7 @@ class ScoreApplication:
         self._repository = repository
 
     def score(self, request: ScoreRequest) -> ScoringResult:
-        raise NotImplementedError("Сценарий оценки заявки ещё не реализован")
+        credit_info = self._provider.get_user_info(request.user_id)
+        result = evaluate(request, credit_info)
+        self._repository.save(EvaluationSnapshot(request, credit_info, result))
+        return result
