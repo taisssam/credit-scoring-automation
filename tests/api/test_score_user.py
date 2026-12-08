@@ -6,6 +6,12 @@ import grpc
 import pytest
 
 from credit_scoring.application import CreditInfoProvider, EvaluationRepository, ScoreApplication
+from credit_scoring.application.errors import (
+    CreditServiceDeadlineExceeded,
+    CreditServiceError,
+    CreditServiceProtocolError,
+    CreditServiceUnavailable,
+)
 from credit_scoring.domain import (
     CreditInfo,
     Decision,
@@ -239,3 +245,32 @@ def test_score_user_accepts_valid_format_with_invalid_business_value(
 
     assert call.code() == grpc.StatusCode.OK
     assert response == pb.ScoreUserResponse(decision=pb.DECISION_REJECTED, reasons=[reason])
+
+
+@pytest.mark.parametrize(
+    ("failure", "status"),
+    [
+        pytest.param(CreditServiceUnavailable, grpc.StatusCode.UNAVAILABLE, id="unavailable"),
+        pytest.param(
+            CreditServiceDeadlineExceeded, grpc.StatusCode.DEADLINE_EXCEEDED, id="deadline"
+        ),
+        pytest.param(CreditServiceProtocolError, grpc.StatusCode.INTERNAL, id="protocol"),
+        pytest.param(CreditServiceError, grpc.StatusCode.INTERNAL, id="other-rpc-error"),
+    ],
+)
+def test_score_user_maps_provider_errors_without_saving(
+    client: rpc.CreditScoringServiceStub,
+    request_message: pb.ScoreUserRequest,
+    dependencies: tuple[Mock, Mock],
+    failure: type[CreditServiceError],
+    status: grpc.StatusCode,
+) -> None:
+    provider, repository = dependencies
+    provider.get_user_info.side_effect = failure()
+
+    with pytest.raises(grpc.RpcError) as error:
+        client.ScoreUser(request_message, timeout=_TIMEOUT)
+
+    assert error.value.code() == status
+    provider.get_user_info.assert_called_once_with(101)
+    repository.save.assert_not_called()
