@@ -79,6 +79,8 @@ Handler проверяет обязательные поля положител�
 ## Внешний клиент и generated-код
 
 CreditScoreClient реализует get_user_info и управляет deadline внешнего RPC
+Клиент создаётся как `CreditScoreClient(target)`, где target - адрес внешнего сервиса
+Владелец клиента вызывает `close()` при завершении работы
 Неполный ответ и другой user_id дают CreditServiceProtocolError
 UNAVAILABLE и DEADLINE_EXCEEDED различаются а другие RPC-ошибки дают CreditServiceError
 Клиент не принимает решение об одобрении и не округляет рейтинг
