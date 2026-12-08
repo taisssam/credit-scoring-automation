@@ -1,6 +1,6 @@
 from collections.abc import Iterator
 from threading import Event
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import grpc
 import pytest
@@ -18,6 +18,7 @@ from credit_scoring.domain import (
     Decision,
     EvaluationSnapshot,
     Money,
+    RejectionReason,
     ScoreRequest,
     ScoringResult,
 )
@@ -27,6 +28,15 @@ from credit_scoring.transport import create_server
 
 pytestmark = pytest.mark.api
 _TIMEOUT = 5
+
+
+def test_score_user_enums_match_public_schema() -> None:
+    assert {f"DECISION_{name}" for name in Decision.__members__} == (
+        set(pb.Decision.keys()) - {"DECISION_UNSPECIFIED"}
+    )
+    assert set(RejectionReason.__members__) == set(pb.RejectionReason.keys()) - {
+        "REASON_UNSPECIFIED"
+    }
 
 
 @pytest.fixture
@@ -122,7 +132,7 @@ def test_score_user_returns_every_rejection_reason_in_order(
     dependencies: tuple[Mock, Mock],
     request_message: pb.ScoreUserRequest,
 ) -> None:
-    provider, _ = dependencies
+    provider, repository = dependencies
     provider.get_user_info.return_value = CreditInfo(101, 599, True)
     request_message.age = 20
     request_message.income.CopyFrom(pb.Money(rubles=29_999, hundredths=99))
@@ -141,6 +151,22 @@ def test_score_user_returns_every_rejection_reason_in_order(
             pb.OVERDUE_DEBT,
         ],
     )
+    repository.save.assert_called_once_with(
+        EvaluationSnapshot(
+            ScoreRequest(101, 20, Money(29_999, 99), Money(360_000, 1)),
+            CreditInfo(101, 599, True),
+            ScoringResult(
+                Decision.REJECTED,
+                (
+                    RejectionReason.AGE_OUT_OF_RANGE,
+                    RejectionReason.INCOME_TOO_LOW,
+                    RejectionReason.AMOUNT_EXCEEDS_LIMIT,
+                    RejectionReason.CREDIT_SCORE_TOO_LOW,
+                    RejectionReason.OVERDUE_DEBT,
+                ),
+            ),
+        )
+    )
 
 
 def test_score_user_handles_repeated_requests(
@@ -152,9 +178,14 @@ def test_score_user_handles_repeated_requests(
     second, second_call = client.ScoreUser.with_call(request_message, timeout=_TIMEOUT)
 
     _, repository = dependencies
+    expected_snapshot = EvaluationSnapshot(
+        ScoreRequest(101, 30, Money(30_000, 0), Money(120_000, 0)),
+        CreditInfo(101, 700, False),
+        ScoringResult(Decision.APPROVED, ()),
+    )
     assert first_call.code() == second_call.code() == grpc.StatusCode.OK
     assert first == second == pb.ScoreUserResponse(decision=pb.DECISION_APPROVED)
-    assert repository.save.call_count == 2
+    assert repository.save.call_args_list == [call(expected_snapshot), call(expected_snapshot)]
 
 
 def _assert_invalid_request(
