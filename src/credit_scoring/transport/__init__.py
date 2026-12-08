@@ -9,6 +9,7 @@ from credit_scoring.application.errors import (
     CreditServiceDeadlineExceeded,
     CreditServiceError,
     CreditServiceUnavailable,
+    StorageError,
 )
 from credit_scoring.domain import Money, ScoreRequest
 from credit_scoring.generated import credit_scoring_pb2 as pb
@@ -52,6 +53,8 @@ class CreditScoringHandler(rpc.CreditScoringServiceServicer):
             context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "Истёк срок ожидания кредитных данных")
         except CreditServiceError:
             context.abort(grpc.StatusCode.INTERNAL, "Не удалось получить кредитные данные")
+        except StorageError:
+            context.abort(grpc.StatusCode.INTERNAL, "Не удалось сохранить результат оценки")
 
         return pb.ScoreUserResponse(
             decision=pb.Decision.Value(f"DECISION_{result.decision.name}"),
