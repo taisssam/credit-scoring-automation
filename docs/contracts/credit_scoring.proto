@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package credit_scoring.v1;
+
+// Публичный сервис оценки заявки
+service CreditScoringService {
+  rpc ScoreUser(ScoreUserRequest) returns (ScoreUserResponse);
+}
+
+// Внешний сервис кредитных данных
+service CreditScoreService {
+  rpc GetUserInfo(GetUserInfoRequest) returns (GetUserInfoResponse);
+}
+
+// Сумма в рублях с точностью 0,01
+message Money {
+  int64 rubles = 1;
+  int32 hundredths = 2;
+}
+
+message ScoreUserRequest {
+  optional int64 user_id = 1;
+  optional int32 age = 2;
+  Money income = 3;
+  Money amount = 4;
+}
+
+message ScoreUserResponse {
+  Decision decision = 2;
+  repeated RejectionReason reasons = 3;
+}
+
+enum Decision {
+  DECISION_UNSPECIFIED = 0;
+  DECISION_APPROVED = 1;
+  DECISION_REJECTED = 2;
+}
+
+enum RejectionReason {
+  REASON_UNSPECIFIED = 0;
+  AGE_OUT_OF_RANGE = 1;
+  INCOME_TOO_LOW = 2;
+  AMOUNT_NOT_POSITIVE = 3;
+  AMOUNT_EXCEEDS_LIMIT = 4;
+  CREDIT_SCORE_TOO_LOW = 5;
+  OVERDUE_DEBT = 6;
+}
+
+message GetUserInfoRequest {
+  optional int64 user_id = 1;
+}
+
+message GetUserInfoResponse {
+  optional int64 user_id = 1;
+  optional int32 credit_score = 2;
+  optional bool has_active_overdue = 3;
+}

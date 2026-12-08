@@ -1,0 +1,42 @@
+# Credit Scoring Automation
+
+Практическая работа 6 по курсу тестирования ПО ИТМО, вариант 5
+Сервис предварительной оценки кредитной заявки на Python и gRPC с разработкой по TDD
+
+Сервис предназначен для проверки возраста, дохода, суммы кредита, кредитного рейтинга и активной просрочки
+Результат оценки - APPROVED или REJECTED со списком причин отказа
+
+На этапе init подготовлены каркас проекта, контракт и план тестирования
+
+## Установка
+
+Требуются Python 3.12 и Git
+Команды выполняются из корня клонированного репозитория
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-ci.txt
+python -m pip install --no-deps --no-build-isolation -e .
+python -m pip check
+```
+
+В Windows - py -3.12 для запуска Python и .venv\Scripts\Activate.ps1 для активации в PowerShell
+
+## Проверки каркаса
+
+```sh
+python -m ruff check .
+python -m ruff format --check .
+python -m build --wheel --no-isolation
+```
+
+## Документация
+
+- [Требования задания и бизнес-правила](docs/requirements.md)
+- [Protobuf-схема](docs/contracts/credit_scoring.proto)
+- [Формат Money](docs/money-contract.md)
+- [Архитектура и правила RPC](docs/architecture.md)
+- [Тест-кейсы Unit, API, Contract и System](docs/test-cases.md)
+- [Матрица покрытия требований](docs/traceability.md)
+- [Критерии готовности к сдаче](docs/requirements.md#проверка-перед-сдачей)
