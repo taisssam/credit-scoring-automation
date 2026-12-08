@@ -107,7 +107,9 @@ def test_reports_real_deadline_without_retry(
 ) -> None:
     client, stub = credit_score
     gate = stub.reply(
-        101, pb.GetUserInfoResponse(user_id=101, credit_score=700, has_active_overdue=False), hold=True
+        101,
+        pb.GetUserInfoResponse(user_id=101, credit_score=700, has_active_overdue=False),
+        hold=True,
     )
     assert gate is not None
 

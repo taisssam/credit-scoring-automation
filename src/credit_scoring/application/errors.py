@@ -15,3 +15,7 @@ class CreditServiceDeadlineExceeded(CreditServiceError):
 
 class CreditServiceUnavailable(CreditServiceError):
     """Внешний сервис недоступен."""
+
+
+class StorageError(Exception):
+    """Не удалось сохранить результат оценки."""
