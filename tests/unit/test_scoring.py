@@ -1,4 +1,5 @@
 from dataclasses import replace
+from decimal import Decimal, localcontext
 
 import pytest
 
@@ -11,6 +12,7 @@ from credit_scoring.domain import (
     ScoringResult,
     evaluate,
 )
+from credit_scoring.domain.scoring import _loan_limit
 
 pytestmark = pytest.mark.unit
 
@@ -117,6 +119,12 @@ def test_evaluate_requires_positive_loan_amount(
         pytest.param(Money(50000, 0), Money(599999, 99), False, id="U04-income-50k-below-limit"),
         pytest.param(Money(50000, 0), Money(600000, 0), False, id="U04-income-50k-at-limit"),
         pytest.param(Money(50000, 0), Money(600000, 1), True, id="U04-income-50k-above-limit"),
+        pytest.param(
+            Money(30000, 1), Money(360000, 12), False, id="U04-fractional-income-at-limit"
+        ),
+        pytest.param(
+            Money(30000, 1), Money(360000, 13), True, id="U04-fractional-income-above-limit"
+        ),
     ],
 )
 def test_evaluate_applies_limit_of_twelve_monthly_incomes(
@@ -135,3 +143,19 @@ def test_evaluate_applies_limit_of_twelve_monthly_incomes(
     result = evaluate(request, credit_info)
 
     assert result == expected
+
+
+@pytest.mark.parametrize(
+    ("income", "expected"),
+    [
+        pytest.param(Money(30000, 1), "360000.12", id="U12-fractional-income"),
+        pytest.param(
+            Money(9223372036854775807, 99), "110680464442257309695.88", id="U12-int64-max"
+        ),
+    ],
+)
+def test_loan_limit_preserves_hundredths_and_large_values(income: Money, expected: str) -> None:
+    with localcontext(prec=5, Emax=9):
+        limit = _loan_limit(income.to_decimal())
+
+    assert limit == Decimal(expected)
