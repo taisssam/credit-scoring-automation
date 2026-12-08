@@ -21,6 +21,8 @@ class CreditScoreClient:
         for field in ("user_id", "credit_score", "has_active_overdue"):
             if not response.HasField(field):
                 raise CreditServiceProtocolError(f"В ответе отсутствует поле {field}")
+        if response.user_id != user_id:
+            raise CreditServiceProtocolError("В ответе указан другой пользователь")
         return CreditInfo(
             user_id=response.user_id,
             credit_score=response.credit_score,
