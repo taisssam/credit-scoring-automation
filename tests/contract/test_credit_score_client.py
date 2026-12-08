@@ -80,3 +80,15 @@ def test_rejects_missing_external_field(
         client.get_user_info(101)
 
     assert stub.requests == (101,)
+
+
+def test_rejects_response_for_another_user(
+    credit_score: tuple[CreditScoreClient, CreditScoreStub],
+) -> None:
+    client, stub = credit_score
+    stub.reply(101, pb.GetUserInfoResponse(user_id=202, credit_score=700, has_active_overdue=False))
+
+    with pytest.raises(CreditServiceProtocolError):
+        client.get_user_info(101)
+
+    assert stub.requests == (101,)
