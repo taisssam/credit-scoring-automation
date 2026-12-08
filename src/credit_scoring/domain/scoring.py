@@ -11,6 +11,11 @@ class Decision(IntEnum):
 
 class RejectionReason(IntEnum):
     AGE_OUT_OF_RANGE = 1
+    INCOME_TOO_LOW = 2
+    AMOUNT_NOT_POSITIVE = 3
+    AMOUNT_EXCEEDS_LIMIT = 4
+    CREDIT_SCORE_TOO_LOW = 5
+    OVERDUE_DEBT = 6
 
 
 @dataclass(frozen=True)

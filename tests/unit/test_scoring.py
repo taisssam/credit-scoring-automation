@@ -56,3 +56,82 @@ def test_evaluate_applies_inclusive_age_limits(
     result = evaluate(request, credit_info)
 
     assert result == ScoringResult(expected_decision, expected_reasons)
+
+
+@pytest.mark.parametrize(
+    ("income", "expected"),
+    [
+        pytest.param(
+            Money(29999, 99),
+            ScoringResult(Decision.REJECTED, (RejectionReason.INCOME_TOO_LOW,)),
+            id="U02-below-income-threshold",
+        ),
+        pytest.param(Money(30000, 0), ScoringResult(Decision.APPROVED, ()), id="U02-at-threshold"),
+        pytest.param(
+            Money(30000, 1), ScoringResult(Decision.APPROVED, ()), id="U02-above-threshold"
+        ),
+    ],
+)
+def test_evaluate_applies_income_threshold(
+    score_request: ScoreRequest, credit_info: CreditInfo, income: Money, expected: ScoringResult
+) -> None:
+    request = replace(score_request, income=income)
+
+    result = evaluate(request, credit_info)
+
+    assert result == expected
+
+
+@pytest.mark.parametrize(
+    ("amount", "expected"),
+    [
+        pytest.param(
+            Money(0, -1),
+            ScoringResult(Decision.REJECTED, (RejectionReason.AMOUNT_NOT_POSITIVE,)),
+            id="U03-negative-cent",
+        ),
+        pytest.param(
+            Money(0, 0),
+            ScoringResult(Decision.REJECTED, (RejectionReason.AMOUNT_NOT_POSITIVE,)),
+            id="U03-zero",
+        ),
+        pytest.param(Money(0, 1), ScoringResult(Decision.APPROVED, ()), id="U03-positive-cent"),
+    ],
+)
+def test_evaluate_requires_positive_loan_amount(
+    score_request: ScoreRequest, credit_info: CreditInfo, amount: Money, expected: ScoringResult
+) -> None:
+    request = replace(score_request, amount=amount)
+
+    result = evaluate(request, credit_info)
+
+    assert result == expected
+
+
+@pytest.mark.parametrize(
+    ("income", "amount", "exceeds_limit"),
+    [
+        pytest.param(Money(30000, 0), Money(359999, 99), False, id="U04-income-30k-below-limit"),
+        pytest.param(Money(30000, 0), Money(360000, 0), False, id="U04-income-30k-at-limit"),
+        pytest.param(Money(30000, 0), Money(360000, 1), True, id="U04-income-30k-above-limit"),
+        pytest.param(Money(50000, 0), Money(599999, 99), False, id="U04-income-50k-below-limit"),
+        pytest.param(Money(50000, 0), Money(600000, 0), False, id="U04-income-50k-at-limit"),
+        pytest.param(Money(50000, 0), Money(600000, 1), True, id="U04-income-50k-above-limit"),
+    ],
+)
+def test_evaluate_applies_limit_of_twelve_monthly_incomes(
+    score_request: ScoreRequest,
+    credit_info: CreditInfo,
+    income: Money,
+    amount: Money,
+    exceeds_limit: bool,
+) -> None:
+    request = replace(score_request, income=income, amount=amount)
+    if exceeds_limit:
+        expected = ScoringResult(Decision.REJECTED, (RejectionReason.AMOUNT_EXCEEDS_LIMIT,))
+    else:
+        expected = ScoringResult(Decision.APPROVED, ())
+
+    result = evaluate(request, credit_info)
+
+    assert result == expected
