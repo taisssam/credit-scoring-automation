@@ -18,13 +18,42 @@ def credit_score() -> Iterator[tuple[CreditScoreClient, CreditScoreStub]]:
         yield client, stub
 
 
+@pytest.mark.parametrize(
+    ("user_id", "rating"),
+    [
+        pytest.param(101, 599, id="C01-below-threshold"),
+        pytest.param(202, 601, id="C01-above-threshold"),
+    ],
+)
 def test_sends_user_id_and_returns_exact_credit_info(
     credit_score: tuple[CreditScoreClient, CreditScoreStub],
+    user_id: int,
+    rating: int,
 ) -> None:
     client, stub = credit_score
-    stub.reply(101, pb.GetUserInfoResponse(user_id=101, credit_score=599, has_active_overdue=False))
+    stub.reply(
+        user_id,
+        pb.GetUserInfoResponse(user_id=user_id, credit_score=rating, has_active_overdue=False),
+    )
+
+    info = client.get_user_info(user_id)
+
+    assert stub.requests == (user_id,)
+    assert info == CreditInfo(user_id=user_id, credit_score=rating, has_active_overdue=False)
+
+
+@pytest.mark.parametrize(
+    "overdue",
+    [pytest.param(False, id="C02-no-overdue"), pytest.param(True, id="C02-active-overdue")],
+)
+def test_preserves_overdue_value(
+    credit_score: tuple[CreditScoreClient, CreditScoreStub], overdue: bool
+) -> None:
+    client, stub = credit_score
+    response = pb.GetUserInfoResponse(user_id=101, credit_score=700, has_active_overdue=overdue)
+    assert response.HasField("has_active_overdue")
+    stub.reply(101, response)
 
     info = client.get_user_info(101)
 
-    assert stub.requests == (101,)
-    assert info == CreditInfo(user_id=101, credit_score=599, has_active_overdue=False)
+    assert info.has_active_overdue is overdue
