@@ -52,6 +52,17 @@ jobs:
           python -m ruff check . 2>&1 | tee reports/ruff-check.log
           python -m ruff format --check . 2>&1 | tee reports/ruff-format.log
 
+      - name: Verify generated Protobuf
+        run: |
+          python scripts/generate_proto.py 2>&1 | tee reports/protobuf.log
+          git diff --exit-code -- src/credit_scoring/generated 2>&1 | tee -a reports/protobuf.log
+          test -z "$(git ls-files --others --exclude-standard -- src/credit_scoring/generated)"
+
+      - name: Run contract tests
+        run: |
+          python -m pip install --no-deps --no-build-isolation -e . 2>&1 | tee reports/contract-install.log
+          python -m pytest tests/contract --junitxml=reports/contract.xml 2>&1 | tee reports/contract.log
+
       - name: Build wheel
         run: |
           python -m build --wheel --no-isolation 2>&1 | tee reports/build.log
@@ -69,9 +80,14 @@ jobs:
           from pathlib import Path
 
           import credit_scoring
+          from credit_scoring.generated import credit_scoring_pb2, credit_scoring_pb2_grpc
 
           module_path = Path(credit_scoring.__file__).resolve()
           assert module_path.is_relative_to(Path(sys.prefix).resolve()), module_path
+          for module in (credit_scoring_pb2, credit_scoring_pb2_grpc):
+              generated_path = Path(module.__file__).resolve()
+              assert generated_path.is_relative_to(Path(sys.prefix).resolve()), generated_path
+              print(f"Installed generated module: {generated_path}")
           print(f"Installed package: {module_path}")
           print(f"Version: {version('credit-scoring-automation')}")
           PY
@@ -81,6 +97,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bootstrap-logs
-          path: reports/*.log
+          path: |
+            reports/*.log
+            reports/contract.xml
           retention-days: 3
           if-no-files-found: warn
