@@ -6,7 +6,9 @@
 Сервис предназначен для проверки возраста, дохода, суммы кредита, кредитного рейтинга и активной просрочки
 Результат оценки - APPROVED или REJECTED со списком причин отказа
 
-Подготовлены каркас проекта, контракт, воспроизводимая генерация Protobuf и управляемая gRPC-заглушка внешнего сервиса
+Доменная функция `evaluate` возвращает все применимые причины отказа в порядке R1–R6
+Денежный тип `Money` сохраняет точность до копейки при преобразованиях и расчёте лимита
+Подготовлены воспроизводимая генерация Protobuf и управляемая gRPC-заглушка внешнего сервиса
 
 ## Установка
 
@@ -23,7 +25,7 @@ python -m pip check
 
 В Windows - py -3.12 для запуска Python и .venv\Scripts\Activate.ps1 для активации в PowerShell
 
-## Проверки пакета и контракта
+## Проверки
 
 ```sh
 python -m ruff check .
@@ -31,8 +33,13 @@ python -m ruff format --check .
 python scripts/generate_proto.py
 git diff --exit-code -- src/credit_scoring/generated
 python -m build --wheel --no-isolation
+python -m pytest tests/unit --junitxml=reports/unit.xml
 python -m pytest tests/contract --junitxml=reports/contract.xml
 ```
+
+Unit-тесты в `tests/unit` проверяют доменные правила и Money без сети и БД
+Кейсы U01–U12 и ссылки на тесты перечислены в [матрице требований](docs/traceability.md)
+Домен участника 2 ([nkozlov1](https://github.com/nkozlov1)) проверен локально на [`1f70c51`](https://github.com/taisssam/credit-scoring-automation/commit/1f70c5147ed23f7438caa3e89761095cb756ef43), прошли 47 Unit-тестов
 
 Регрессия [C06](tests/contract/test_schema.py) проверяет точную передачу Money и различие между отсутствующим и присутствующим нулём
 Проверенный коммит C06 - [177edaf](https://github.com/taisssam/credit-scoring-automation/commit/177edaf)
@@ -52,8 +59,9 @@ python tests/support/credit_score_stub.py --port 50052
 ## CI
 
 [Workflow](.github/workflows/ci.yml) запускает проверки при создании и обновлении PR в main, push в main и вручную
-Проверяет зависимости, Ruff, воспроизводимость генерации Protobuf, Contract, сборку wheel и импорт сгенерированных модулей из установленного пакета в отдельном окружении
-Логи проверок сохраняются в артефакте bootstrap-logs на 3 дня, включая неуспешные запуски
+Проверяет зависимости, Ruff, воспроизводимость генерации Protobuf, Unit, Contract, сборку wheel и импорт домена и сгенерированных модулей из установленного пакета в отдельном окружении
+Логи и отчёты JUnit сохраняются в артефакте bootstrap-logs на 3 дня, включая неуспешные запуски
+Наборы API и System будут подключены вместе с соответствующими компонентами
 
 ## Документация
 
