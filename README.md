@@ -45,6 +45,8 @@ nix --extra-experimental-features 'nix-command flakes' develop
 
 Окружение предоставляет Python 3.12, Git и SQLite CLI, версия Nixpkgs закреплена в `flake.lock`
 
+На Linux окружение добавляет C++ runtime (`libstdc++` и `libgcc_s`) в `LD_LIBRARY_PATH` для загрузки бинарных модулей gRPC из pip-пакетов
+
 Если direnv подключён к оболочке, вместо ручного входа выполните
 
 ```sh
@@ -69,6 +71,7 @@ source .venv/bin/activate
 python -m pip install -r requirements-ci.txt
 python -m pip install --no-deps --no-build-isolation -e .
 python -m pip check
+python -c "import grpc; import grpc_tools.protoc; print('gRPC imports OK')"
 ```
 
 На NixOS после установки или переустановки Ruff выполните с активной `.venv`
@@ -110,6 +113,8 @@ python -m pytest tests -v --tb=short
 ## Запуск сервиса вручную
 
 Откройте два терминала в корне проекта
+
+При использовании Nix в каждом терминале сначала войдите в окружение через `nix --extra-experimental-features 'nix-command flakes' develop` или direnv, затем активируйте `.venv`
 
 **Терминал 1 - stub внешнего Credit Score Service**
 
