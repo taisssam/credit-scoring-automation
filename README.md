@@ -8,8 +8,11 @@
 
 Доменная функция `evaluate` возвращает все применимые причины отказа в порядке R1–R6
 Денежный тип `Money` сохраняет точность до копейки при преобразованиях и расчёте лимита
+Прикладной сценарий `ScoreApplication` получает кредитные данные через порт, выполняет оценку и сохраняет снимок перед возвратом результата
 Внешний gRPC-клиент получает кредитные данные, проверяет полноту ответа и совпадение user_id
 Для внешнего вызова установлен deadline 2 секунды, автоматических повторов нет
+Публичный RPC `ScoreUser` проверяет формат заявки и возвращает решение после сохранения оценки
+Собранный сервис сохраняет оценки в SQLite и использует gRPC-клиент для получения кредитных данных
 
 ## Установка
 
@@ -80,12 +83,18 @@ python scripts/generate_proto.py
 git diff --exit-code -- src/credit_scoring/generated
 python -m build --wheel --no-isolation
 python -m pytest tests/unit --junitxml=reports/unit.xml
+python -m pytest tests/api --junitxml=reports/api.xml
 python -m pytest tests/contract --junitxml=reports/contract.xml
+python -m pytest tests/system --junitxml=reports/system.xml
 ```
 
-Unit-тесты в `tests/unit` проверяют доменные правила и Money без сети и БД
+Unit-тесты в `tests/unit` проверяют доменные правила, Money и прикладной сценарий без сети и БД
 Кейсы U01–U12 и ссылки на тесты перечислены в [матрице требований](docs/traceability.md)
 Домен участника 2 ([nkozlov1](https://github.com/nkozlov1)) проверен локально на [`1f70c51`](https://github.com/taisssam/credit-scoring-automation/commit/1f70c5147ed23f7438caa3e89761095cb756ef43), прошли 47 Unit-тестов
+
+[API-тесты A01–A08](tests/api/test_score_user.py) вызывают настоящий gRPC-сервер с двойниками provider и repository
+На `59be190` локально прошли все 103 теста, включая 48 Unit, 27 API, 23 Contract и 5 System
+System-тесты устанавливают wheel в отдельную `.venv`, запускают сервис отдельным процессом и читают SQLite через независимое соединение
 
 Регрессия [C06](tests/contract/test_schema.py) проверяет точную передачу Money и различие между отсутствующим и присутствующим нулём
 Проверенный коммит C06 - [177edaf](https://github.com/taisssam/credit-scoring-automation/commit/177edaf)
@@ -104,12 +113,25 @@ python tests/support/credit_score_stub.py --port 50052
 Порт 0 позволяет выбрать свободный порт, Ctrl+C или SIGTERM останавливает сервер
 Для Contract и System используйте `serve_credit_score_stub()` с отдельными ответами и журналом на каждый тест
 
+## Запуск сервиса
+
+При работающей тестовой заглушке запустите в другом терминале с активной `.venv`
+
+```sh
+mkdir -p data
+python -m credit_scoring.server --bind 127.0.0.1:50051 \
+  --credit-score-target 127.0.0.1:50052 --db-path ./data/evaluations.sqlite
+```
+
+Сервис выводит `READY 127.0.0.1:50051` после подготовки SQLite и запуска gRPC
+Для автоматического выбора порта используйте `--bind 127.0.0.1:0`. Фактический порт будет указан в `READY`
+Ctrl+C или SIGTERM запускает штатную остановку. Параметр `--sqlite-timeout` задаёт время ожидания блокировки SQLite в секундах, по умолчанию 5
+
 ## CI
 
 [Workflow](.github/workflows/ci.yml) запускает проверки при создании и обновлении PR в main, push в main и вручную
-Проверяет зависимости, Ruff, воспроизводимость генерации Protobuf, Unit, Contract, сборку wheel и импорт домена, клиента, общих ошибок и сгенерированных модулей из установленного пакета
+Проверяет зависимости, Ruff, воспроизводимость генерации Protobuf, Unit, API, Contract, System, сборку wheel и импорт компонентов из установленного пакета
 Логи и отчёты JUnit сохраняются в артефакте bootstrap-logs на 3 дня, включая неуспешные запуски
-Наборы API и System будут подключены вместе с соответствующими компонентами
 
 ## Документация
 
