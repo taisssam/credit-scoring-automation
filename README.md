@@ -24,17 +24,46 @@
 
 ## Быстрый старт
 
-Требуются **Python 3.12** и **Git**, для работы с SQLite используется стандартный модуль Python `sqlite3`
+Окружение проекта можно подготовить через Nix или установленный Python 3.12
 
-Команды проверены на macOS, CI работает на Ubuntu
-
-Альтернативная установка через Nix описана в разделе [дополнительной настройки](#дополнительная-настройка)
-
-### 1. Установить зависимости
+Команды выполняются из корня репозитория
 
 ```sh
 git clone https://github.com/taisssam/credit-scoring-automation.git
 cd credit-scoring-automation
+```
+
+### 1. Подготовить окружение
+
+#### Через Nix
+
+При установленном Nix выполните
+
+```sh
+nix --extra-experimental-features 'nix-command flakes' develop
+```
+
+Окружение предоставляет Python 3.12, Git и SQLite CLI, версия Nixpkgs закреплена в `flake.lock`
+
+Если direnv подключён к оболочке, вместо ручного входа выполните
+
+```sh
+direnv allow
+```
+
+Direnv загружает Nix-окружение при входе в каталог проекта и активирует существующую `.venv`
+
+#### Через установленный Python
+
+Требуются Python 3.12 и Git, для работы с SQLite используется стандартный модуль Python `sqlite3`
+
+При использовании этого способа переходите к установке зависимостей
+
+### 2. Установить зависимости
+
+Для обоих способов подготовки окружения выполните
+
+```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-ci.txt
@@ -42,10 +71,18 @@ python -m pip install --no-deps --no-build-isolation -e .
 python -m pip check
 ```
 
+На NixOS после установки или переустановки Ruff выполните с активной `.venv`
+
+```sh
+patch-venv-ruff
+```
+
+Команда настраивает бинарник Ruff на библиотеки Nix
+
 <details>
 <summary>Windows и PowerShell</summary>
 
-После клонирования для создания и активации окружения выполните
+Для создания и активации окружения используйте
 
 ```powershell
 py -3.12 -m venv .venv
@@ -58,15 +95,17 @@ py -3.12 -m venv .venv
 
 </details>
 
-### 2. Запустить все тесты
+### 3. Запустить все тесты
 
-Все дальнейшие команды выполняются из корня проекта с активной `.venv`
+Команда выполняется из корня проекта с активной `.venv`
 
 ```sh
 python -m pytest tests -v --tb=short
 ```
 
 Тестовые фикстуры запускают необходимые серверы и создают временную базу SQLite, предварительный ручной запуск сервиса не требуется
+
+Команды установки через Python проверены на macOS, CI работает на Ubuntu
 
 ## Запуск сервиса вручную
 
@@ -203,31 +242,6 @@ git log -1 --format=%H -- README.md
 | Марьясова Алёна Андреевна | [cloalenka](https://github.com/cloalenka) | Внешний клиент, Protobuf, stub и Contract-тесты |
 
 ## Дополнительная настройка
-
-<details>
-<summary>Nix и direnv - необязательно</summary>
-
-Nix предоставляет Python 3.12, Git и SQLite CLI, версия Nixpkgs закреплена в `flake.lock`
-
-```sh
-nix --extra-experimental-features 'nix-command flakes' develop
-```
-
-Затем выполните команды создания `.venv` и установки зависимостей из раздела «Быстрый старт»
-
-Если direnv уже подключён к оболочке, вместо ручного входа можно использовать `direnv allow`
-
-При использовании direnv существующая `.venv` активируется также в окружении без Nix
-
-На NixOS после установки или переустановки Ruff выполните следующую команду с активной `.venv`
-
-```sh
-patch-venv-ruff
-```
-
-Команда настраивает бинарник Ruff на библиотеки Nix
-
-</details>
 
 <details>
 <summary>Pre-commit hook - необязательно, Linux и macOS</summary>
