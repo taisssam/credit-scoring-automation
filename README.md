@@ -1,49 +1,40 @@
 # Credit Scoring Automation
 
 Практическая работа 6 по курсу тестирования ПО ИТМО, вариант 5
-Сервис предварительной оценки кредитной заявки на Python и gRPC с разработкой по TDD
 
-Сервис предназначен для проверки возраста, дохода, суммы кредита, кредитного рейтинга и активной просрочки
-Результат оценки - APPROVED или REJECTED со списком причин отказа
+Сервис предварительной оценки кредитной заявки на Python и gRPC, разработанный по TDD
 
-Доменная функция `evaluate` возвращает все применимые причины отказа в порядке R1–R6
-Денежный тип `Money` сохраняет точность до копейки при преобразованиях и расчёте лимита
-Прикладной сценарий `ScoreApplication` получает кредитные данные через порт, выполняет оценку и сохраняет снимок перед возвратом результата
-Внешний gRPC-клиент получает кредитные данные, проверяет полноту ответа и совпадение user_id
-Для внешнего вызова установлен deadline 2 секунды, автоматических повторов нет
-Публичный RPC `ScoreUser` проверяет формат заявки и возвращает решение после сохранения оценки
-Собранный сервис сохраняет оценки в SQLite и использует gRPC-клиент для получения кредитных данных
+Сервис проверяет возраст, доход, сумму кредита, кредитный рейтинг и наличие активной просрочки по [требованиям варианта](docs/requirements.md)
 
-## Установка
+Результат оценки - `APPROVED` или `REJECTED` со списком всех применимых причин отказа
 
-Требуются Python 3.12 и Git
-Команды выполняются из корня клонированного репозитория
+### Обработка заявки
 
-### Вход через Nix
+1. Публичный RPC `ScoreUser` принимает заявку и проверяет её формат
+2. Сценарий `ScoreApplication` получает кредитные данные через порт, реализованный gRPC-клиентом внешнего Credit Score Service, клиент проверяет полноту ответа и совпадение `user_id`
+3. Доменная функция `evaluate` выполняет оценку и формирует причины отказа в порядке правил R1-R6
+4. Сервис сохраняет снимок заявки, кредитных данных и результата в SQLite, затем возвращает решение
 
-При установленном Nix запустите команду
+### Технические решения
 
-```sh
-nix --extra-experimental-features 'nix-command flakes' develop
-```
+- Денежные значения представлены типом `Money`, который сохраняет точность до копейки при преобразованиях и расчёте лимита
+- Для запроса к Credit Score Service установлен deadline 2 секунды, автоматические повторные запросы не выполняются
 
-Окружение добавляет Python 3.12, Git и SQLite CLI
-Версия Nixpkgs закреплена в `flake.lock`
+Подробное описание компонентов и правил взаимодействия приведено в [архитектуре сервиса](docs/architecture.md)
 
-Если direnv подключён к оболочке, разрешите загрузку окружения из каталога проекта
+## Быстрый старт
 
-```sh
-direnv allow
-```
+Требуются **Python 3.12** и **Git**, для работы с SQLite используется стандартный модуль Python `sqlite3`
 
-При входе в каталог direnv загрузит Nix-окружение, если доступна команда `nix`
-Существующая `.venv` подключается и на системах без Nix
+Команды проверены на macOS, CI работает на Ubuntu
 
-### Установка Python-зависимостей
+Альтернативная установка через Nix описана в разделе [дополнительной настройки](#дополнительная-настройка)
 
-Команды выполняются в Nix-окружении или с установленным Python 3.12
+### 1. Установить зависимости
 
 ```sh
+git clone https://github.com/taisssam/credit-scoring-automation.git
+cd credit-scoring-automation
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-ci.txt
@@ -51,30 +42,78 @@ python -m pip install --no-deps --no-build-isolation -e .
 python -m pip check
 ```
 
-В Windows - py -3.12 для запуска Python и .venv\Scripts\Activate.ps1 для активации в PowerShell
+<details>
+<summary>Windows и PowerShell</summary>
 
-На NixOS после установки или переустановки Ruff запустите в Nix-окружении с активной `.venv`
+После клонирования для создания и активации окружения выполните
 
-```sh
-patch-venv-ruff
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 ```
 
-Команда настраивает бинарник Ruff внутри проекта на использование библиотек из Nix
+Остальные команды установки с `python -m pip` остаются без изменений
 
-### Локальный хук перед коммитом
+Во втором терминале окружение активируется этой же командой
 
-На Linux и macOS после настройки `.venv` установите хук из корня репозитория
+</details>
+
+### 2. Запустить все тесты
+
+Все дальнейшие команды выполняются из корня проекта с активной `.venv`
 
 ```sh
-install -m 755 utils/pre-commit "$(git rev-parse --git-path hooks/pre-commit)"
+python -m pytest tests -v --tb=short
 ```
 
-Команда заменяет существующий локальный `pre-commit`, если он есть
-Хук форматирует полностью подготовленные Python-файлы через Ruff и проверяет линтинг
-Если форматирование изменило файлы, проверьте правки, добавьте их через `git add` и повторите коммит
-Если Python-файл подготовлен частично, хук останавливает коммит до форматирования
+Тестовые фикстуры запускают необходимые серверы и создают временную базу SQLite, предварительный ручной запуск сервиса не требуется
 
-## Проверки
+## Запуск сервиса вручную
+
+Откройте два терминала в корне проекта
+
+**Терминал 1 - stub внешнего Credit Score Service**
+
+```sh
+source .venv/bin/activate
+python tests/support/credit_score_stub.py --port 50052
+```
+
+Готовность stub подтверждается сообщением `READY 127.0.0.1:50052`
+
+Для пользователя `101` настроен ответ с кредитным рейтингом `700` и отсутствием активной просрочки
+
+**Терминал 2 - сервис кредитного скоринга**
+
+```sh
+source .venv/bin/activate
+mkdir -p data
+python -m credit_scoring.server --bind 127.0.0.1:50051 --credit-score-target 127.0.0.1:50052 --db-path ./data/evaluations.sqlite
+```
+
+Готовность сервиса подтверждается сообщением `READY 127.0.0.1:50051`
+
+Публичный gRPC-метод - `ScoreUser`, данные сохраняются в `data/evaluations.sqlite`
+
+В PowerShell используйте команду активации из блока Windows, для создания каталога выполните `New-Item -ItemType Directory -Force data`
+
+Для остановки процессов нажмите `Ctrl+C` в каждом терминале
+
+## Уровни тестов
+
+| Уровень | Команда запуска | Назначение |
+|---|---|---|
+| Unit | `python -m pytest tests/unit -v` | Бизнес-правила, Money и application-слой без сети и БД |
+| API | `python -m pytest tests/api -v` | Публичный gRPC API с тестовыми двойниками provider и repository |
+| Contract | `python -m pytest tests/contract -v` | Protobuf-контракт и внешний gRPC-клиент с управляемым stub |
+| System | `python -m pytest tests/system -v` | Собранный сервис, установленный из wheel и запущенный отдельным процессом с SQLite |
+
+В System-тестах внешний Credit Score Service заменён stub, остальные компоненты используются без тестовых двойников
+
+Полные сценарии находятся в [тест-кейсах](docs/test-cases.md), связь с требованиями - в [матрице](docs/traceability.md)
+
+<details>
+<summary>Линтинг, генерация Protobuf и сборка wheel</summary>
 
 ```sh
 python -m ruff check .
@@ -82,63 +121,136 @@ python -m ruff format --check .
 python scripts/generate_proto.py
 git diff --exit-code -- src/credit_scoring/generated
 python -m build --wheel --no-isolation
-python -m pytest tests/unit --junitxml=reports/unit.xml
-python -m pytest tests/api --junitxml=reports/api.xml
-python -m pytest tests/contract --junitxml=reports/contract.xml
-python -m pytest tests/system --junitxml=reports/system.xml
 ```
 
-Unit-тесты в `tests/unit` проверяют доменные правила, Money и прикладной сценарий без сети и БД
-Кейсы U01–U12 и ссылки на тесты перечислены в [матрице требований](docs/traceability.md)
-Домен участника 2 ([nkozlov1](https://github.com/nkozlov1)) проверен локально на [`1f70c51`](https://github.com/taisssam/credit-scoring-automation/commit/1f70c5147ed23f7438caa3e89761095cb756ef43), прошли 47 Unit-тестов
+Источник схемы - [credit_scoring.proto](docs/contracts/credit_scoring.proto)
 
-[API-тесты A01–A08](tests/api/test_score_user.py) вызывают настоящий gRPC-сервер с двойниками provider и repository
-На `59be190` локально прошли все 103 теста, включая 48 Unit, 27 API, 23 Contract и 5 System
-System-тесты устанавливают wheel в отдельную `.venv`, запускают сервис отдельным процессом и читают SQLite через независимое соединение
+Повторная генерация должна оставлять generated-файлы без изменений
 
-Регрессия [C06](tests/contract/test_schema.py) проверяет точную передачу Money и различие между отсутствующим и присутствующим нулём
-Проверенный коммит C06 - [177edaf](https://github.com/taisssam/credit-scoring-automation/commit/177edaf)
-[C01–C05](tests/contract/test_credit_score_client.py) проверяют настоящий клиент по gRPC с управляемой заглушкой
-Проверенная реализация клиента - [2e82e1d](https://github.com/taisssam/credit-scoring-automation/commit/2e82e1d)
-Модели клиента основаны на домене из [PR №2](https://github.com/taisssam/credit-scoring-automation/pull/2)
+</details>
 
-## Запуск тестовой заглушки
+## CI и отчёты
+
+Дополнительная часть выполнена - [workflow](.github/workflows/ci.yml) запускает тесты при создании и обновлении PR в `main`, при push в `main` и вручную
+
+- `Quality and package` проверяет зависимости, Ruff, Protobuf и установленный wheel
+- `Unit`, `API`, `Contract` и `System` выполняются независимо
+
+Отчёты доступны в **Actions → запуск → Artifacts** и хранятся 14 дней
+
+| Артефакт | Содержимое |
+|---|---|
+| `quality-logs` | Логи проверок качества и сборки |
+| `test-logs-unit`, `test-logs-api`, `test-logs-contract`, `test-logs-system` | HTML, JUnit XML и логи своего уровня |
+
+## PR и TDD
+
+Начальная структура - [init-коммит](https://github.com/taisssam/credit-scoring-automation/commit/26d9b15e5b9815a70046ccca4b38c865b51642b2)
+
+Рекомендуемый порядок просмотра PR
+
+| PR | Что добавлено | Пример TDD |
+|---|---|---|
+| [#1](https://github.com/taisssam/credit-scoring-automation/pull/1) | Начальный CI | Инфраструктура |
+| [#2](https://github.com/taisssam/credit-scoring-automation/pull/2) | Домен, Money и Unit-тесты | [Red](https://github.com/taisssam/credit-scoring-automation/commit/35c71f88f66c918dfdcbf88b8a2187077c66a468) → [Green](https://github.com/taisssam/credit-scoring-automation/commit/a33f8cd16f24316236a4d69c0025bf8d3c4be874) |
+| [#5](https://github.com/taisssam/credit-scoring-automation/pull/5) | Внешний клиент, stub и Contract-тесты | [Red](https://github.com/taisssam/credit-scoring-automation/commit/3532504e019bbf5edcdb525f267ca277cd893e89) → [Green](https://github.com/taisssam/credit-scoring-automation/commit/e44de045289d0c1633f0bc21607b7c2f5307f654) |
+| [#4](https://github.com/taisssam/credit-scoring-automation/pull/4), [#6](https://github.com/taisssam/credit-scoring-automation/pull/6) | Публичный API, SQLite, запуск сервиса, API- и System-тесты | API: [Red](https://github.com/taisssam/credit-scoring-automation/commit/97f765299e431877677cd29a1ffee31e4588174e) → [Green](https://github.com/taisssam/credit-scoring-automation/commit/a89f9897cefe37367a80836393c117a5761da476), System: [Red](https://github.com/taisssam/credit-scoring-automation/commit/133b37b40ea2e220ecb9f0c72ae711053ff88e84) → [Green](https://github.com/taisssam/credit-scoring-automation/commit/59be19078dd6b93d3018dac96524ab91df10d04d) |
+| [#3](https://github.com/taisssam/credit-scoring-automation/pull/3) | Необязательное Nix-окружение и pre-commit hook | Инфраструктура |
+| [#7](https://github.com/taisssam/credit-scoring-automation/pull/7) | Отдельные jobs и HTML/JUnit-отчёты | Инфраструктура |
+
+PR #4 содержит историю разработки, PR #6 перенёс те же изменения в `main`
+
+В таблице приведены пары Red → Green, отдельных Refactor-коммитов для этих примеров нет
+
+Инфраструктурные PR содержат настройку окружения и CI, поэтому ссылки на TDD-циклы для них не приводятся
+
+## Версия и отчёты тестирования
+
+Коммит текущей версии README
 
 ```sh
-python tests/support/credit_score_stub.py --port 50052
+git log -1 --format=%H -- README.md
 ```
 
-[Заглушка](tests/support/credit_score_stub.py) выводит `READY 127.0.0.1:50052` после проверки готовности
-При локальном запуске для пользователя 101 настроены рейтинг 700 и отсутствие просрочки
-Порт 0 позволяет выбрать свободный порт, Ctrl+C или SIGTERM останавливает сервер
-Для Contract и System используйте `serve_credit_score_stub()` с отдельными ответами и журналом на каждый тест
+Отчёты из [успешного запуска CI](https://github.com/taisssam/credit-scoring-automation/actions/runs/48317870804) относятся к реализации `58dbd5b`, на которой основана эта ветка
 
-## Запуск сервиса
+| Уровень | Скачать отчёт |
+|---|---|
+| Unit | [test-logs-unit](https://github.com/taisssam/credit-scoring-automation/actions/runs/48317870804/artifacts/16292621448) |
+| API | [test-logs-api](https://github.com/taisssam/credit-scoring-automation/actions/runs/48317870804/artifacts/16292213102) |
+| Contract | [test-logs-contract](https://github.com/taisssam/credit-scoring-automation/actions/runs/48317870804/artifacts/16292193358) |
+| System | [test-logs-system](https://github.com/taisssam/credit-scoring-automation/actions/runs/48317870804/artifacts/16293845685) |
 
-При работающей тестовой заглушке запустите в другом терминале с активной `.venv`
+Каждый архив содержит HTML-отчёт, JUnit XML и лог запуска
+
+Для просмотра отчёта распакуйте архив и откройте HTML-файл в браузере
+
+Скачивание требует входа в GitHub, эти артефакты хранятся до 23 декабря 2026 года
+
+### Ограничения
+
+Внешний Credit Score Service заменён управляемым gRPC stub, интеграция с настоящим кредитным сервисом не проверялась
+
+## Участники
+
+Группа 5
+
+| Участник | GitHub | Основная часть |
+|---|---|---|
+| Лукин Даниил Валерьевич | [Claucdan](https://github.com/Claucdan) | Application, API, SQLite, API- и System-тесты, Nix |
+| Козлов Никита Сергеевич | [nkozlov1](https://github.com/nkozlov1) | Домен, Money и Unit-тесты |
+| Минакова Таисия Алексеевна | [taisssam](https://github.com/taisssam) | Контракты, архитектура, документация, CI и отчёты |
+| Марьясова Алёна Андреевна | [cloalenka](https://github.com/cloalenka) | Внешний клиент, Protobuf, stub и Contract-тесты |
+
+## Дополнительная настройка
+
+<details>
+<summary>Nix и direnv - необязательно</summary>
+
+Nix предоставляет Python 3.12, Git и SQLite CLI, версия Nixpkgs закреплена в `flake.lock`
 
 ```sh
-mkdir -p data
-python -m credit_scoring.server --bind 127.0.0.1:50051 \
-  --credit-score-target 127.0.0.1:50052 --db-path ./data/evaluations.sqlite
+nix --extra-experimental-features 'nix-command flakes' develop
 ```
 
-Сервис выводит `READY 127.0.0.1:50051` после подготовки SQLite и запуска gRPC
-Для автоматического выбора порта используйте `--bind 127.0.0.1:0`. Фактический порт будет указан в `READY`
-Ctrl+C или SIGTERM запускает штатную остановку. Параметр `--sqlite-timeout` задаёт время ожидания блокировки SQLite в секундах, по умолчанию 5
+Затем выполните команды создания `.venv` и установки зависимостей из раздела «Быстрый старт»
 
-## CI
+Если direnv уже подключён к оболочке, вместо ручного входа можно использовать `direnv allow`
 
-[Workflow](.github/workflows/ci.yml) запускает проверки при создании и обновлении PR в main, push в main и вручную
-Проверяет зависимости, Ruff, воспроизводимость генерации Protobuf, Unit, API, Contract, System, сборку wheel и импорт компонентов из установленного пакета
-Логи и отчёты JUnit сохраняются в артефакте bootstrap-logs на 3 дня, включая неуспешные запуски
+При использовании direnv существующая `.venv` активируется также в окружении без Nix
+
+На NixOS после установки или переустановки Ruff выполните следующую команду с активной `.venv`
+
+```sh
+patch-venv-ruff
+```
+
+Команда настраивает бинарник Ruff на библиотеки Nix
+
+</details>
+
+<details>
+<summary>Pre-commit hook - необязательно, Linux и macOS</summary>
+
+После настройки `.venv` выполните из корня проекта
+
+```sh
+install -m 755 utils/pre-commit "$(git rev-parse --git-path hooks/pre-commit)"
+```
+
+Команда заменяет существующий локальный hook
+
+Хук форматирует полностью подготовленные Python-файлы и запускает Ruff
+
+После автоматического форматирования проверьте изменения, выполните `git add` и повторите коммит
+
+При частично подготовленных Python-файлах hook останавливает коммит, требуется подготовить файлы целиком или разделить изменения
+
+</details>
 
 ## Документация
 
-- [Требования задания и бизнес-правила](docs/requirements.md)
-- [Protobuf-схема](docs/contracts/credit_scoring.proto)
-- [Формат Money](docs/money-contract.md)
+- [Требования и критерии сдачи](docs/requirements.md)
 - [Архитектура и правила RPC](docs/architecture.md)
-- [Тест-кейсы Unit, API, Contract и System](docs/test-cases.md)
-- [Матрица покрытия требований](docs/traceability.md)
-- [Критерии готовности к сдаче](docs/requirements.md#проверка-перед-сдачей)
+- [Protobuf-контракт](docs/contracts/credit_scoring.proto) и [Money](docs/money-contract.md)
+- [Тест-кейсы](docs/test-cases.md) и [матрица покрытия требований](docs/traceability.md)
