@@ -145,6 +145,7 @@ jobs:
           python -m pip check 2>&1 | tee reports/dependencies.log
 
       - name: Run tests
+        timeout-minutes: 5
         run: |
           python -m pytest -v --tb=short "tests/$TEST_LEVEL" \
             --junitxml="reports/$TEST_LEVEL.xml" \
