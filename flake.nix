@@ -37,6 +37,11 @@
               pkgs.sqlite
             ]
             ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux patchVenvRuff;
+
+            # PyPI gRPC wheels need the C++ runtime when loaded by Nix Python.
+            shellHook = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+              export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib ]}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+            '';
           };
         }
       );
